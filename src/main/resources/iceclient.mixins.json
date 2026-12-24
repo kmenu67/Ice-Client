@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "khangdz.iceclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GameRendererAccessor", "KeyboardMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

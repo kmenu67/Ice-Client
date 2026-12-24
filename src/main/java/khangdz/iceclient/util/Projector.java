@@ -1,0 +1,116 @@
+package khangdz.iceclient.util;
+
+import khangdz.iceclient.mixin.GameRendererAccessor;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.Camera;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/** Projects world-space lines onto the HUD. Buffers are reused between frames. */
+public final class Projector {
+    private static final float NEAR = 0.05f;
+    private final Quaternionf inverse = new Quaternionf();
+    private final Vector3f a = new Vector3f();
+    private final Vector3f b = new Vector3f();
+    private final Vector3f[] corners = new Vector3f[8];
+    private Vec3d camera;
+    private float focal;
+    private int width;
+    private int height;
+
+    public Projector() {
+        for (int i = 0; i < corners.length; i++) corners[i] = new Vector3f();
+    }
+
+    public boolean prepare(MinecraftClient client, DrawContext context, float tickDelta) {
+        Camera cam = client.gameRenderer.getCamera();
+        if (cam == null || !cam.isReady()) return false;
+        camera = cam.getCameraPos();
+        cam.getRotation().conjugate(inverse);
+        width = context.getScaledWindowWidth();
+        height = context.getScaledWindowHeight();
+        float fov = ((GameRendererAccessor) client.gameRenderer).iceclient$getFov(cam, tickDelta, true);
+        focal = (float) (height / 2.0 / Math.tan(Math.toRadians(fov) / 2.0));
+        return true;
+    }
+
+    private void toView(double x, double y, double z, Vector3f out) {
+        out.set((float) (x - camera.x), (float) (y - camera.y), (float) (z - camera.z)).rotate(inverse);
+    }
+
+    public void box(DrawContext context, double x1, double y1, double z1, double x2, double y2, double z2, int color) {
+        // Bit 0 selects x, bit 1 selects y, bit 2 selects z.
+        for (int i = 0; i < 8; i++) {
+            toView((i & 1) == 0 ? x1 : x2, (i & 2) == 0 ? y1 : y2, (i & 4) == 0 ? z1 : z2, corners[i]);
+        }
+        for (int i = 0; i < 8; i++) {
+            for (int bit = 1; bit <= 4; bit <<= 1) {
+                if ((i & bit) == 0) segment(context, corners[i], corners[i | bit], color);
+            }
+        }
+    }
+
+    /** Factor that keeps an object of the given world size at least minPixels tall on screen. */
+    public double growth(double x, double y, double z, double worldSize, double minPixels) {
+        toView(x, y, z, a);
+        return Math.max(1.0, minPixels * -a.z / (focal * worldSize));
+    }
+
+    /** Line from the crosshair to a world point, including points behind the camera. */
+    public void tracer(DrawContext context, double x, double y, double z, int color) {
+        toView(x, y, z, b);
+        float cx = width / 2f, cy = height / 2f;
+        if (b.z < -NEAR) {
+            line(context, cx, cy, cx + b.x * focal / -b.z, cy - b.y * focal / -b.z, color);
+            return;
+        }
+        float dx = b.x, dy = -b.y;
+        float length = (float) Math.hypot(dx, dy);
+        if (length < 1.0e-4f) {
+            dx = 0;
+            dy = 1;
+            length = 1;
+        }
+        float reach = width + height;
+        line(context, cx, cy, cx + dx / length * reach, cy + dy / length * reach, color);
+    }
+
+    private void segment(DrawContext context, Vector3f from, Vector3f to, int color) {
+        a.set(from);
+        b.set(to);
+        if (a.z > -NEAR && b.z > -NEAR) return;
+        if (a.z > -NEAR) a.lerp(b, (-NEAR - a.z) / (b.z - a.z));
+        else if (b.z > -NEAR) b.lerp(a, (-NEAR - b.z) / (a.z - b.z));
+        float cx = width / 2f, cy = height / 2f;
+        line(context, cx + a.x * focal / -a.z, cy - a.y * focal / -a.z,
+                cx + b.x * focal / -b.z, cy - b.y * focal / -b.z, color);
+    }
+
+    /** Clips to the screen (Liang-Barsky), then draws a rotated 1px quad. */
+    private void line(DrawContext context, float x1, float y1, float x2, float y2, int color) {
+        float dx = x2 - x1, dy = y2 - y1;
+        float t0 = 0, t1 = 1;
+        for (int edge = 0; edge < 4; edge++) {
+            float p = edge == 0 ? -dx : edge == 1 ? dx : edge == 2 ? -dy : dy;
+            float q = edge == 0 ? x1 : edge == 1 ? width - x1 : edge == 2 ? y1 : height - y1;
+            if (p == 0) {
+                if (q < 0) return;
+                continue;
+            }
+            float t = q / p;
+            if (p < 0) t0 = Math.max(t0, t);
+            else t1 = Math.min(t1, t);
+            if (t0 > t1) return;
+        }
+        float length = (float) Math.hypot(dx, dy) * (t1 - t0);
+        if (!(length >= 0.5f)) return;
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(x1 + dx * t0, y1 + dy * t0);
+        matrices.rotate((float) Math.atan2(dy, dx));
+        context.fill(0, 0, Math.max(1, Math.round(length)), 1, color);
+        matrices.popMatrix();
+    }
+}
