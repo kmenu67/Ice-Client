@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "iceclient",
+  "version": "${version}",
+  "name": "ICE CLIENT",
+  "description": "Client-side utility mod with ClickGUI and HUD editor.",
+  "authors": ["khangdz"],
+  "environment": "client",
+  "entrypoints": { "client": ["khangdz.iceclient.IceClient"] },
+  "mixins": ["iceclient.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

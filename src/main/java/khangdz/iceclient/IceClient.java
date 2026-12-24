@@ -1,0 +1,48 @@
+package khangdz.iceclient;
+
+import khangdz.iceclient.config.ConfigManager;
+import khangdz.iceclient.gui.ClickGuiScreen;
+import khangdz.iceclient.gui.HudEditorScreen;
+import khangdz.iceclient.hud.HudManager;
+import khangdz.iceclient.module.ModuleManager;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+public final class IceClient implements ClientModInitializer {
+    public static final String ID = "iceclient";
+
+    @Override
+    public void onInitializeClient() {
+        ModuleManager modules = new ModuleManager();
+        HudManager hud = new HudManager();
+        ConfigManager config = new ConfigManager(modules, hud);
+        config.load();
+
+        KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(ID, "main"));
+        KeyBinding openGui = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.iceclient.gui", GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (openGui.wasPressed()) {
+                if (client.currentScreen == null) client.setScreen(new ClickGuiScreen(modules, hud, config));
+            }
+            modules.tick(client);
+            config.tick();
+        });
+
+        HudElementRegistry.addLast(Identifier.of(ID, "overlay"), (context, tickCounter) -> {
+            var client = net.minecraft.client.MinecraftClient.getInstance();
+            if (client.player == null || client.world == null || client.options.hudHidden) return;
+            modules.render(client, context, tickCounter.getTickProgress(false));
+            if (!(client.currentScreen instanceof HudEditorScreen)) hud.render(client, context);
+        });
+
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> config.save());
+    }
+}
