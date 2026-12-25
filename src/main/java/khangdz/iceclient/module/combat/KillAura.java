@@ -9,6 +9,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.TameableEntity;
@@ -18,6 +19,9 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public final class KillAura extends Module {
     private final NumberSetting range = add(new NumberSetting("range", "Range", 3.0, 1.0, 6.0, 0.1));
     private final BoolSetting hostiles = add(new BoolSetting("hostiles", "Hostile mobs", true));
@@ -26,34 +30,53 @@ public final class KillAura extends Module {
 
     private final BoolSetting throughWalls = add(new BoolSetting("through_walls", "Through walls", true));
 
+    private final BoolSetting others = add(new BoolSetting("others", "Other mobs", false));
+    private final BoolSetting multi = add(new BoolSetting("multi", "Multi Target", false));
+    /** Entity id to the tick it was last hit, used to rotate between targets. */
+    private final Map<Integer, Long> lastHit = new HashMap<>();
+    private long ticks;
+
     public KillAura() {
-        super("kill_aura", "Kill Aura", "Attacks the nearest target in range", Category.COMBAT);
+        super("kill_aura", "Kill Aura", "Attacks targets in range, no aiming needed", Category.COMBAT);
     }
+
+    @Override protected void onDisable() { lastHit.clear(); }
+    @Override public void onWorldChange() { lastHit.clear(); }
 
     @Override
     public void tick(MinecraftClient client) {
+        ticks++;
         ClientPlayerEntity player = client.player;
         if (client.currentScreen != null || !player.isAlive() || player.isSpectator() || player.isUsingItem()) return;
+        // Each hit resets the cooldown, so Multi Target takes turns to keep every hit at full strength.
         if (player.getAttackCooldownProgress(0.5f) < 1.0f) return;
 
+        boolean rotate = multi.get();
         Vec3d eye = player.getEyePos();
-        double best = range.get() * range.get();
+        double reach = range.get() * range.get();
+        double bestDistance = Double.MAX_VALUE;
+        long bestHit = Long.MAX_VALUE;
         LivingEntity target = null;
         for (Entity entity : client.world.getEntities()) {
-            if (entity == player || !(entity instanceof LivingEntity living) || !isValid(player, living)) continue;
+            if (entity == player || !(entity instanceof LivingEntity living)) continue;
             Box box = living.getBoundingBox();
             double dx = eye.x - MathHelper.clamp(eye.x, box.minX, box.maxX);
             double dy = eye.y - MathHelper.clamp(eye.y, box.minY, box.maxY);
             double dz = eye.z - MathHelper.clamp(eye.z, box.minZ, box.maxZ);
             double distance = dx * dx + dy * dy + dz * dz;
-            if (distance <= best && (throughWalls.get() || player.canSee(living))) {
-                best = distance;
-                target = living;
-            }
+            if (distance > reach || !isValid(player, living)) continue;
+            long hit = rotate ? lastHit.getOrDefault(living.getId(), -1L) : -1L;
+            if (hit > bestHit || hit == bestHit && distance >= bestDistance) continue;
+            if (!throughWalls.get() && !player.canSee(living)) continue;
+            bestHit = hit;
+            bestDistance = distance;
+            target = living;
         }
         if (target == null) return;
         client.interactionManager.attackEntity(player, target);
         player.swingHand(Hand.MAIN_HAND);
+        lastHit.values().removeIf(time -> ticks - time > 200);
+        lastHit.put(target.getId(), ticks);
     }
 
     private boolean isValid(ClientPlayerEntity self, LivingEntity entity) {
@@ -61,6 +84,7 @@ public final class KillAura extends Module {
         if (!entity.isAlive() || !entity.isAttackable() || entity.isInvisible() || entity.isInvulnerable()) return false;
         if (entity instanceof TameableEntity pet && pet.isTamed()) return false;
         if (entity instanceof Monster) return hostiles.get();
-        return entity instanceof PassiveEntity && passives.get();
+        if (entity instanceof PassiveEntity) return passives.get();
+        return entity instanceof MobEntity && others.get();
     }
 }

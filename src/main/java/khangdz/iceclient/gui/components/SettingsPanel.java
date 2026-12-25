@@ -49,12 +49,12 @@ public final class SettingsPanel {
                     ? Integer.toString((int) Math.round(get.getAsDouble()))
                     : Double.toString(Math.round(get.getAsDouble() * 10) / 10.0);
             c.drawText(font, font.trimToWidth(label, w - 46), x + 4, y + 4, Theme.WHITE, false);
-            c.fill(x + w - 40, y + 2, x + w - 2, y + 14, typed != null ? Theme.DARK_RED : Theme.ROW);
+            c.fill(x + w - 40, y + 2, x + w - 2, y + 14, typed != null ? Theme.ACCENT_DARK : Theme.ROW);
             c.drawText(font, value, x + w - 37, y + 4, Theme.WHITE, false);
             double range = max.getAsDouble() - min;
             int filled = range <= 0 ? 0 : (int) ((w - 8) * MathHelper.clamp((get.getAsDouble() - min) / range, 0, 1));
             c.fill(x + 4, y + 20, x + w - 4, y + 23, Theme.ROW);
-            c.fill(x + 4, y + 20, x + 4 + filled, y + 23, Theme.RED);
+            c.fill(x + 4, y + 20, x + 4 + filled, y + 23, Theme.ACCENT);
             c.fill(x + 2 + filled, y + 17, x + 6 + filled, y + 26, Theme.WHITE);
         }
 
@@ -88,7 +88,7 @@ public final class SettingsPanel {
                     String value = listening == key ? "Press..." : key.label();
                     int box = Math.max(24, f.getWidth(value) + 8);
                     c.drawText(f, key.name, x + 4, y + 5, Theme.WHITE, false);
-                    c.fill(x + w - box - 2, y + 2, x + w - 2, y + 16, listening == key ? Theme.RED : Theme.ROW);
+                    c.fill(x + w - box - 2, y + 2, x + w - 2, y + 16, listening == key ? Theme.ACCENT : Theme.ROW);
                     c.drawText(f, value, x + w - box + 2, y + 5, Theme.WHITE, false);
                 }
                 @Override void tap(double localX, int w) { listening = key; }
@@ -97,7 +97,7 @@ public final class SettingsPanel {
             rows.add(new Row(18) {
                 @Override void render(DrawContext c, TextRenderer f, int x, int y, int w) {
                     c.drawText(f, f.trimToWidth(bool.name, w - 30), x + 4, y + 5, Theme.WHITE, false);
-                    c.fill(x + w - 24, y + 3, x + w - 2, y + 15, bool.get() ? Theme.RED : Theme.ROW);
+                    c.fill(x + w - 24, y + 3, x + w - 2, y + 15, bool.get() ? Theme.ACCENT : Theme.ROW);
                     int knob = bool.get() ? x + w - 13 : x + w - 23;
                     c.fill(knob, y + 4, knob + 10, y + 14, Theme.WHITE);
                 }
@@ -106,7 +106,7 @@ public final class SettingsPanel {
         } else if (setting instanceof ActionSetting action) {
             rows.add(new Row(18) {
                 @Override void render(DrawContext c, TextRenderer f, int x, int y, int w) {
-                    c.fill(x + 2, y + 1, x + w - 2, y + 16, Theme.DARK_RED);
+                    c.fill(x + 2, y + 1, x + w - 2, y + 16, Theme.ACCENT_DARK);
                     c.drawText(f, action.name, x + (w - f.getWidth(action.name)) / 2, y + 5, Theme.WHITE, false);
                 }
                 @Override void tap(double localX, int w) { action.run(); }

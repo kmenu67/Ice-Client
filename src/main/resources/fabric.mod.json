@@ -5,6 +5,7 @@
   "name": "ICE CLIENT",
   "description": "Client-side utility mod with ClickGUI and HUD editor.",
   "authors": ["khangdz"],
+  "icon": "assets/iceclient/icon.png",
   "environment": "client",
   "entrypoints": { "client": ["khangdz.iceclient.IceClient"] },
   "mixins": ["iceclient.mixins.json"],

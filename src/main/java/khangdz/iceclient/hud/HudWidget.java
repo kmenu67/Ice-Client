@@ -1,36 +1,27 @@
 package khangdz.iceclient.hud;
 
-import khangdz.iceclient.setting.BoolSetting;
 import khangdz.iceclient.setting.ColorSetting;
 import khangdz.iceclient.setting.NumberSetting;
-import khangdz.iceclient.setting.Setting;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.math.MathHelper;
-
-import java.util.List;
 
 /** Position is stored as a percentage of the free screen space, so it survives resolution changes. */
 public abstract class HudWidget {
     public final String id;
     public final String name;
-    public final BoolSetting visible = new BoolSetting("visible", "Enabled", true);
     public final NumberSetting x;
     public final NumberSetting y;
     public final NumberSetting size = new NumberSetting("size", "Size", 1.0, 0.5, 3.0, 0.1);
     public final ColorSetting color = new ColorSetting("color", "Color", 0xFFFFFF);
     public final NumberSetting opacity = new NumberSetting("opacity", "Opacity %", 100, 10, 100, 5);
-    private final List<Setting> settings;
 
     protected HudWidget(String id, String name, double defaultX, double defaultY) {
         this.id = id;
         this.name = name;
         x = new NumberSetting("x", "X %", defaultX, 0, 100, 0.1);
         y = new NumberSetting("y", "Y %", defaultY, 0, 100, 0.1);
-        settings = List.of(visible, x, y, size, color, opacity);
     }
-
-    public List<Setting> settings() { return settings; }
 
     public abstract int width(MinecraftClient client);
     public abstract int height(MinecraftClient client);

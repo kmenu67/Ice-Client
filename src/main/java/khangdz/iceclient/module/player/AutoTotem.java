@@ -4,48 +4,67 @@ import khangdz.iceclient.module.Category;
 import khangdz.iceclient.module.Module;
 import khangdz.iceclient.setting.NumberSetting;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 
+/**
+ * Checks every tick and also right after each inventory packet from the server. If the server
+ * rejects a swap it resends the slots, which leads to a new attempt.
+ */
 public final class AutoTotem extends Module {
     private static final int OFFHAND_BUTTON = 40;
+    private static final int STORAGE_SIZE = 36;
     private final NumberSetting health = add(new NumberSetting("health", "Equip at health", 20, 1, 20, 1));
     private final NumberSetting delay = add(new NumberSetting("delay", "Delay (ticks)", 0, 0, 20, 1));
-    private int cooldown;
+    private long ticks;
+    private long lastClick = -1;
+    private int wait;
 
     public AutoTotem() {
         super("auto_totem", "Auto Totem", "Keeps a Totem of Undying in your offhand", Category.PLAYER);
     }
 
-    @Override protected void onEnable() { cooldown = 0; }
-    @Override public void onWorldChange() { cooldown = 0; }
+    @Override protected void onEnable() { onWorldChange(); }
+
+    @Override
+    public void onWorldChange() {
+        wait = 0;
+        lastClick = -1;
+    }
 
     @Override
     public void tick(MinecraftClient client) {
-        if (cooldown > 0) {
-            cooldown--;
+        ticks++;
+        if (wait > 0) {
+            wait--;
             return;
         }
-        ClientPlayerEntity player = client.player;
-        if (!player.isAlive() || player.isSpectator()) return;
-        // Never touch slots while a container or inventory is open.
-        if (client.currentScreen instanceof HandledScreen<?>) return;
-        ScreenHandler handler = player.playerScreenHandler;
-        if (player.currentScreenHandler != handler || !handler.getCursorStack().isEmpty()) return;
-        if (player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return;
-        if (player.getHealth() > health.get()) return;
+        equip(client);
+    }
 
-        // Player screen handler: 9-35 main inventory, 36-44 hotbar.
-        for (int slot = 9; slot <= 44; slot++) {
-            if (handler.getSlot(slot).getStack().isOf(Items.TOTEM_OF_UNDYING)) {
-                client.interactionManager.clickSlot(handler.syncId, slot, OFFHAND_BUTTON, SlotActionType.SWAP, player);
-                cooldown = delay.intValue();
-                return;
-            }
+    /** Called on the client thread after the server changed inventory contents. */
+    public void onInventoryPacket(MinecraftClient client) {
+        if (isEnabled() && wait == 0) equip(client);
+    }
+
+    private void equip(MinecraftClient client) {
+        ClientPlayerEntity player = client.player;
+        if (player == null || client.interactionManager == null || ticks == lastClick) return;
+        if (!player.isAlive() || player.isSpectator() || player.isCreative()) return;
+        if (player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) || player.getHealth() > health.get()) return;
+
+        // The open handler may be a chest or other container; it still holds the player's slots.
+        ScreenHandler handler = player.currentScreenHandler;
+        for (Slot slot : handler.slots) {
+            if (slot.inventory != player.getInventory() || slot.getIndex() >= STORAGE_SIZE) continue;
+            if (!slot.getStack().isOf(Items.TOTEM_OF_UNDYING)) continue;
+            lastClick = ticks;
+            wait = delay.intValue();
+            client.interactionManager.clickSlot(handler.syncId, slot.id, OFFHAND_BUTTON, SlotActionType.SWAP, player);
+            return;
         }
-        cooldown = 2; // no totem: check again later
     }
 }

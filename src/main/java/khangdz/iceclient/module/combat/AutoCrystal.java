@@ -29,6 +29,8 @@ public final class AutoCrystal extends Module {
     private static final int OBSIDIAN_SLOT = 0;
     private static final int CRYSTAL_SLOT = 1;
     private static final int RETRY_TICKS = 5;
+    private static final int FAILURES_BEFORE_PAUSE = 3;
+    private static final int BLOCKED_TICKS = 200;
 
     private final NumberSetting targetRange = add(new NumberSetting("range", "Target range", 6, 2, 12, 0.5));
     private final NumberSetting minHealth = add(new NumberSetting("min_health", "Stop below health", 8, 0, 20, 1));
@@ -36,7 +38,14 @@ public final class AutoCrystal extends Module {
 
     private final Map<Integer, Long> attacked = new HashMap<>();
     private long ticks;
-    private long waitUntil;
+    /** Positions the server refused, with the tick they may be tried again. */
+    private final Map<BlockPos, Long> blocked = new HashMap<>();
+    private BlockPos pending;
+    private long pendingDeadline;
+    private long pauseUntil;
+    private int failures;
+    private int pauses;
+    private PlayerEntity current;
     private int cooldown;
 
     public AutoCrystal() {
@@ -48,7 +57,12 @@ public final class AutoCrystal extends Module {
     @Override
     public void onWorldChange() {
         attacked.clear();
-        waitUntil = 0;
+        blocked.clear();
+        pending = null;
+        current = null;
+        pauseUntil = 0;
+        failures = 0;
+        pauses = 0;
         cooldown = 0;
     }
 
@@ -57,6 +71,7 @@ public final class AutoCrystal extends Module {
         ticks++;
         ClientPlayerEntity player = client.player;
         if (client.currentScreen != null || !player.isAlive() || player.isSpectator() || player.isUsingItem()) return;
+        if (!player.canModifyBlocks()) return; // adventure mode
         PlayerInventory inventory = player.getInventory();
         if (!inventory.getStack(OBSIDIAN_SLOT).isOf(Items.OBSIDIAN)
                 || !inventory.getStack(CRYSTAL_SLOT).isOf(Items.END_CRYSTAL)) {
@@ -70,17 +85,41 @@ public final class AutoCrystal extends Module {
             cooldown--;
             return;
         }
-        PlayerEntity target = findTarget(client);
-        if (target == null) return;
-        if (!detonate(client, target)) place(client, target);
+        resolvePending(client);
+        current = findTarget(client);
+        if (current == null) return;
+        if (!detonate(client, current) && pending == null && ticks >= pauseUntil) place(client, current);
+    }
+
+    /** A placement counts only once the server actually spawns the crystal. */
+    private void resolvePending(MinecraftClient client) {
+        if (pending == null) return;
+        BlockPos above = pending.up();
+        if (!client.world.getOtherEntities(null, new Box(above), e -> e instanceof EndCrystalEntity).isEmpty()) {
+            pending = null;
+            failures = 0;
+            pauses = 0;
+        } else if (ticks >= pendingDeadline) {
+            blocked.put(pending, ticks + BLOCKED_TICKS);
+            pending = null;
+            if (++failures >= FAILURES_BEFORE_PAUSE) {
+                failures = 0;
+                pauseUntil = ticks + (100L << Math.min(pauses++, 3));
+                client.inGameHud.setOverlayMessage(Text.literal("Auto Crystal: cannot place here, pausing"), false);
+            }
+        }
     }
 
     private PlayerEntity findTarget(MinecraftClient client) {
-        PlayerEntity best = null;
         double distance = targetRange.get() * targetRange.get();
+        // Stay on the current target while it remains valid.
+        if (current != null && !current.isRemoved() && current.getHealth() > 0
+                && client.player.squaredDistanceTo(current) <= distance
+                && Targets.canAttack(client.player, current)) return current;
+        PlayerEntity best = null;
         for (PlayerEntity other : client.world.getPlayers()) {
             double d = client.player.squaredDistanceTo(other);
-            if (d <= distance && Targets.canAttack(client.player, other)) {
+            if (d <= distance && other.getHealth() > 0 && Targets.canAttack(client.player, other)) {
                 best = other;
                 distance = d;
             }
@@ -101,7 +140,6 @@ public final class AutoCrystal extends Module {
                 client.interactionManager.attackEntity(player, entity);
                 player.swingHand(Hand.MAIN_HAND);
                 attacked.put(entity.getId(), ticks);
-                waitUntil = 0;
                 cooldown = delay.intValue();
             }
             return true;
@@ -110,7 +148,7 @@ public final class AutoCrystal extends Module {
     }
 
     private void place(MinecraftClient client, PlayerEntity target) {
-        if (ticks < waitUntil) return; // the crystal we placed has not arrived yet
+        blocked.values().removeIf(until -> ticks >= until);
         ClientPlayerEntity player = client.player;
         Vec3d eye = player.getEyePos();
         double reach = player.getBlockInteractionRange();
@@ -124,6 +162,8 @@ public final class AutoCrystal extends Module {
                 for (int dz = -2; dz <= 2; dz++) {
                     BlockPos base = feet.add(dx, dy, dz);
                     BlockPos above = base.up();
+                    if (blocked.containsKey(base) || client.world.isOutOfHeightLimit(above)
+                            || !client.world.getWorldBorder().contains(base)) continue;
                     double score = target.squaredDistanceTo(above.getX() + 0.5, above.getY(), above.getZ() + 0.5);
                     if (score >= bestScore || score > 12
                             || eye.squaredDistanceTo(Vec3d.ofCenter(base)) > reach * reach) continue;
@@ -158,9 +198,18 @@ public final class AutoCrystal extends Module {
                 || client.world.getBlockState(best).isOf(Blocks.BEDROCK)) {
             inventory.setSelectedSlot(CRYSTAL_SLOT);
             click(client, best, Direction.UP);
-            waitUntil = ticks + RETRY_TICKS;
+            pending = best;
+            pendingDeadline = ticks + confirmTicks(client);
+        } else {
+            blocked.put(best, ticks + BLOCKED_TICKS);
         }
         inventory.setSelectedSlot(previous);
+    }
+
+    /** Time allowed for the server to answer, based on the current ping. */
+    private static int confirmTicks(MinecraftClient client) {
+        var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+        return 8 + (entry == null ? 0 : Math.min(entry.getLatency(), 2000) / 50);
     }
 
     /** A neighbour that can be clicked without opening a menu. */

@@ -5,7 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.GameOptions;
 
 public final class KeystrokesWidget extends HudWidget {
-    KeystrokesWidget() {
+    public KeystrokesWidget() {
         super("keystrokes", "Keystrokes", 1, 60);
     }
 

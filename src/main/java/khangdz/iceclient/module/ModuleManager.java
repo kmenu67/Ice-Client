@@ -1,7 +1,10 @@
 package khangdz.iceclient.module;
 
+import khangdz.iceclient.hud.KeystrokesWidget;
+import khangdz.iceclient.hud.TextWidget;
 import khangdz.iceclient.module.combat.AutoCrystal;
 import khangdz.iceclient.module.combat.KillAura;
+import khangdz.iceclient.module.misc.HudModule;
 import khangdz.iceclient.module.player.AutoTotem;
 import khangdz.iceclient.module.visual.PlayerEsp;
 import khangdz.iceclient.module.visual.Xray;
@@ -14,8 +17,18 @@ import java.util.List;
 
 public final class ModuleManager {
     private static final Logger LOG = LoggerFactory.getLogger("ICE CLIENT");
-    private final List<Module> modules = List.of(new AutoTotem(), new KillAura(), new AutoCrystal(), new Xray(), new PlayerEsp());
+    private final AutoTotem autoTotem = new AutoTotem();
+    private final List<Module> modules = List.of(autoTotem, new KillAura(), new AutoCrystal(), new Xray(),
+            new PlayerEsp(),
+            new HudModule(new TextWidget("coordinates", "Coordinates", 1, 2, client -> client.player == null ? "XYZ: -" :
+                    "XYZ: " + (int) Math.floor(client.player.getX()) + " / " + (int) Math.floor(client.player.getY())
+                            + " / " + (int) Math.floor(client.player.getZ())), "Shows your position"),
+            new HudModule(new TextWidget("fps", "FPS", 1, 9, client -> "FPS: " + client.getCurrentFps()),
+                    "Shows frames per second"),
+            new HudModule(new KeystrokesWidget(), "Shows pressed keys"));
     private Object lastWorld;
+
+    public AutoTotem autoTotem() { return autoTotem; }
 
     public List<Module> all() { return modules; }
 

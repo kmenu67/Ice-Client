@@ -15,6 +15,6 @@ jobs:
       - run: gradle clean build --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: iceclient-1.0.1
-          path: build/libs/iceclient-1.0.1.jar
+          name: iceclient-1.1.0
+          path: build/libs/iceclient-1.1.0.jar
           if-no-files-found: error

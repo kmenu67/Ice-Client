@@ -2,8 +2,6 @@ package khangdz.iceclient;
 
 import khangdz.iceclient.config.ConfigManager;
 import khangdz.iceclient.gui.ClickGuiScreen;
-import khangdz.iceclient.gui.HudEditorScreen;
-import khangdz.iceclient.hud.HudManager;
 import khangdz.iceclient.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -34,11 +32,20 @@ public final class IceClient implements ClientModInitializer {
         }
     }
 
+    public static void markConfigDirty() {
+        if (activeConfig != null) activeConfig.markDirty();
+    }
+
+    public static void onInventoryPacket() {
+        if (activeModules != null) {
+            activeModules.autoTotem().onInventoryPacket(net.minecraft.client.MinecraftClient.getInstance());
+        }
+    }
+
     @Override
     public void onInitializeClient() {
         ModuleManager modules = new ModuleManager();
-        HudManager hud = new HudManager();
-        ConfigManager config = new ConfigManager(modules, hud);
+        ConfigManager config = new ConfigManager(modules);
         config.load();
         activeModules = modules;
         activeConfig = config;
@@ -49,7 +56,7 @@ public final class IceClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openGui.wasPressed()) {
-                if (client.currentScreen == null) client.setScreen(new ClickGuiScreen(modules, hud, config));
+                if (client.currentScreen == null) client.setScreen(new ClickGuiScreen(modules, config));
             }
             modules.tick(client);
             config.tick();
@@ -59,7 +66,6 @@ public final class IceClient implements ClientModInitializer {
             var client = net.minecraft.client.MinecraftClient.getInstance();
             if (client.player == null || client.world == null || client.options.hudHidden) return;
             modules.render(client, context, tickCounter.getTickProgress(false));
-            if (!(client.currentScreen instanceof HudEditorScreen)) hud.render(client, context);
         });
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> config.save());

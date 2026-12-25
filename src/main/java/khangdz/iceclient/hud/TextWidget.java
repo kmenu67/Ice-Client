@@ -11,7 +11,7 @@ public final class TextWidget extends HudWidget {
     private String text = "";
     private long nextUpdate;
 
-    TextWidget(String id, String name, double x, double y, Function<MinecraftClient, String> source) {
+    public TextWidget(String id, String name, double x, double y, Function<MinecraftClient, String> source) {
         super(id, name, x, y);
         this.source = source;
     }

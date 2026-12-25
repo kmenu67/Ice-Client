@@ -2,6 +2,6 @@
   "required": true,
   "package": "khangdz.iceclient.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["GameRendererAccessor", "KeyboardMixin"],
+  "client": ["GameRendererAccessor", "KeyboardMixin", "ClientPlayNetworkHandlerMixin"],
   "injectors": { "defaultRequire": 1 }
 }

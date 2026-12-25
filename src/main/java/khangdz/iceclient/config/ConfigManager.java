@@ -5,8 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import khangdz.iceclient.hud.HudManager;
-import khangdz.iceclient.hud.HudWidget;
+import khangdz.iceclient.gui.components.Theme;
 import khangdz.iceclient.module.Module;
 import khangdz.iceclient.module.ModuleManager;
 import khangdz.iceclient.setting.Setting;
@@ -23,15 +22,14 @@ import java.util.List;
 
 public final class ConfigManager {
     private static final Logger LOG = LoggerFactory.getLogger("ICE CLIENT");
+    private static final int VERSION = 2;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final Path file = FabricLoader.getInstance().getConfigDir().resolve("iceclient.json");
     private final ModuleManager modules;
-    private final HudManager hud;
     private int saveIn;
 
-    public ConfigManager(ModuleManager modules, HudManager hud) {
+    public ConfigManager(ModuleManager modules) {
         this.modules = modules;
-        this.hud = hud;
     }
 
     /** Saves shortly after the last change, so slider drags do not write every frame. */
@@ -62,13 +60,52 @@ public final class ConfigManager {
             save();
             return;
         }
+        boolean old = !root.has("version");
+        if (old) {
+            try {
+                Files.copy(file, file.resolveSibling("iceclient.json.v1.bak"), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                LOG.error("Could not back up the old config", e);
+            }
+            migrateFromV1(root);
+        }
+        JsonObject gui = child(root, "gui");
+        try {
+            if (gui.has("theme")) Theme.select(gui.get("theme").getAsString());
+            if (gui.has("vertical")) Theme.setVertical(gui.get("vertical").getAsBoolean());
+        } catch (RuntimeException e) {
+            LOG.warn("Ignoring invalid GUI settings");
+        }
         for (Module module : modules.all()) {
             JsonObject json = child(child(root, "modules"), module.id);
             read(module.settings(), child(json, "settings"));
             JsonElement enabled = json.get("enabled");
             if (enabled != null && enabled.isJsonPrimitive()) module.setEnabled(enabled.getAsBoolean());
         }
-        for (HudWidget widget : hud.widgets()) read(widget.settings(), child(child(root, "hud"), widget.id));
+        if (old) save();
+    }
+
+    /** 1.0.x kept HUD elements under "hud"; they are Misc modules now. */
+    private static void migrateFromV1(JsonObject root) {
+        JsonObject moduleJson = child(root, "modules");
+        root.add("modules", moduleJson);
+        JsonObject hud = child(root, "hud");
+        for (String id : new String[] {"coordinates", "fps", "keystrokes"}) {
+            if (!hud.has(id)) continue;
+            JsonObject settings = child(hud, id);
+            JsonObject module = new JsonObject();
+            JsonElement visible = settings.get("visible");
+            module.add("enabled", visible != null ? visible : new com.google.gson.JsonPrimitive(true));
+            module.add("settings", settings);
+            moduleJson.add(id, module);
+        }
+        root.remove("hud");
+        // 4 was the old Auto Totem default; other values were chosen by the player and are kept.
+        JsonObject totem = child(child(moduleJson, "auto_totem"), "settings");
+        JsonElement delay = totem.get("delay");
+        if (delay != null && delay.isJsonPrimitive() && delay.getAsString().startsWith("4")) {
+            totem.addProperty("delay", 0);
+        }
     }
 
     private static JsonObject child(JsonObject parent, String key) {
@@ -106,11 +143,13 @@ public final class ConfigManager {
             json.add("settings", write(module.settings()));
             moduleJson.add(module.id, json);
         }
-        JsonObject hudJson = new JsonObject();
-        for (HudWidget widget : hud.widgets()) hudJson.add(widget.id, write(widget.settings()));
+        JsonObject gui = new JsonObject();
+        gui.addProperty("theme", Theme.name(Theme.index()));
+        gui.addProperty("vertical", Theme.vertical());
         JsonObject root = new JsonObject();
+        root.addProperty("version", VERSION);
+        root.add("gui", gui);
         root.add("modules", moduleJson);
-        root.add("hud", hudJson);
 
         Path temp = file.resolveSibling("iceclient.json.tmp");
         try {
