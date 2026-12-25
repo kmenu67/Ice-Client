@@ -1,5 +1,6 @@
 package khangdz.iceclient.gui;
 
+import khangdz.iceclient.util.Lang;
 import khangdz.iceclient.config.ConfigManager;
 import khangdz.iceclient.gui.components.Theme;
 import net.minecraft.client.gui.Click;
@@ -40,15 +41,15 @@ public final class HudEditorScreen extends Screen {
         context.fill(left, top, left + W, top + height0, Theme.BACKGROUND);
         context.fill(left, top, left + W, top + 18, Theme.PANEL);
         context.fill(left, top + 17, left + W, top + 18, Theme.ACCENT);
-        context.drawText(textRenderer, "Appearance", left + 6, top + 5, Theme.WHITE, true);
+        context.drawText(textRenderer, Lang.t("Appearance"), left + 6, top + 5, Theme.WHITE, true);
         for (int i = 0; i < Theme.count(); i++) {
             int x = left + 4 + (i % 2) * (W / 2 - 3), y = top + 22 + (i / 2) * CELL;
             context.fill(x, y, x + W / 2 - 6, y + 18, i == Theme.index() ? Theme.ACCENT_DARK : Theme.ROW);
             context.fill(x + 4, y + 4, x + 14, y + 14, Theme.accent(i));
-            context.drawText(textRenderer, Theme.name(i), x + 20, y + 5, Theme.WHITE, false);
+            context.drawText(textRenderer, Lang.t(Theme.name(i)), x + 20, y + 5, Theme.WHITE, false);
         }
         int y = layoutTop();
-        context.drawText(textRenderer, "Layout", left + 6, y - 11, Theme.MUTED, false);
+        context.drawText(textRenderer, Lang.t("Layout"), left + 6, y - 11, Theme.MUTED, false);
         button(context, left + 4, y, W / 2 - 6, "Horizontal", !Theme.vertical());
         button(context, left + W / 2 + 1, y, W / 2 - 6, "Vertical", Theme.vertical());
         button(context, left + 4, y + CELL, W - 8, "Done", false);
@@ -57,6 +58,7 @@ public final class HudEditorScreen extends Screen {
     private int layoutTop() { return top + 22 + themeRows * CELL + 12; }
 
     private void button(DrawContext context, int x, int y, int w, String label, boolean active) {
+        label = Lang.t(label);
         context.fill(x, y, x + w, y + 18, active ? Theme.ACCENT : Theme.ROW);
         context.drawText(textRenderer, label, x + (w - textRenderer.getWidth(label)) / 2, y + 5, Theme.WHITE, false);
     }

@@ -1,5 +1,6 @@
 package khangdz.iceclient.gui;
 
+import khangdz.iceclient.util.Lang;
 import khangdz.iceclient.config.ConfigManager;
 import khangdz.iceclient.gui.components.SettingsPanel;
 import khangdz.iceclient.gui.components.Theme;
@@ -100,7 +101,9 @@ public final class ClickGuiScreen extends Screen {
     private void select(Module module) {
         if (settings != null) settings.commit();
         selected = module;
-        settings = module == null ? null : new SettingsPanel(textRenderer, module.settings(), config::markDirty);
+        settings = module == null ? null : new SettingsPanel(textRenderer,
+                module.toggleable() ? module.settings()
+                        : module.settings().stream().filter(s -> s != module.key()).toList(), config::markDirty);
     }
 
     @Override
@@ -126,18 +129,18 @@ public final class ClickGuiScreen extends Screen {
 
         int searchLeft = left + 72, searchRight = left + panelWidth - 92;
         context.fill(searchLeft, top + 4, searchRight, top + 19, searching ? Theme.ACCENT_DARK : Theme.ROW);
-        String label = search.isEmpty() && !searching ? "Search..." : search + (searching ? "_" : "");
+        String label = search.isEmpty() && !searching ? Lang.t("Search...") : search + (searching ? "_" : "");
         context.drawText(textRenderer, textRenderer.trimToWidth(label, searchRight - searchLeft - 8),
                 searchLeft + 4, top + 8, search.isEmpty() ? Theme.MUTED : Theme.WHITE, false);
         context.fill(left + panelWidth - 88, top + 4, left + panelWidth - 24, top + 19, Theme.ACCENT_DARK);
-        context.drawText(textRenderer, "HUD Editor", left + panelWidth - 84, top + 8, Theme.WHITE, false);
+        context.drawText(textRenderer, Lang.t("HUD Editor"), left + panelWidth - 84, top + 8, Theme.WHITE, false);
         context.drawText(textRenderer, "X", left + panelWidth - 14, top + 8, Theme.WHITE, false);
 
         int y = top + HEADER + 4;
         for (Category c : Category.values()) {
             boolean active = c == category && search.isEmpty();
             context.fill(left + 3, y, left + SIDEBAR - 3, y + 20, active ? Theme.ACCENT : Theme.ROW);
-            context.drawText(textRenderer, c.title, left + 8, y + 6, Theme.WHITE, false);
+            context.drawText(textRenderer, Lang.t(c.title), left + 8, y + 6, Theme.WHITE, false);
             y += 23;
         }
 
@@ -146,11 +149,11 @@ public final class ClickGuiScreen extends Screen {
             int sx = settingsLeft(), sy = settingsTop(), sw = settingsWidth();
             context.fill(sx, sy, sx + sw, top + panelHeight, Theme.PANEL);
             context.fill(sx, sy, sx + sw, sy + 1, Theme.ACCENT);
-            context.drawText(textRenderer, textRenderer.trimToWidth(selected.name, sw - 24),
+            context.drawText(textRenderer, textRenderer.trimToWidth(Lang.t(selected.name), sw - 24),
                     sx + 6, sy + 5, Theme.WHITE, true);
             context.drawText(textRenderer, "<", sx + sw - 12, sy + 5, Theme.MUTED, false);
             if (!Theme.vertical()) {
-                context.drawText(textRenderer, textRenderer.trimToWidth(selected.description, sw - 10),
+                context.drawText(textRenderer, textRenderer.trimToWidth(Lang.t(selected.description), sw - 10),
                         sx + 6, sy + 17, Theme.MUTED, false);
             }
             settings.setBounds(sx + 2, sy + settingsHeader(), sw - 4,
@@ -171,18 +174,19 @@ public final class ClickGuiScreen extends Screen {
             toggleAnimation.put(m, anim);
             context.fill(x + 2, y, x + w - 2, y + row - 2, m == selected ? Theme.PANEL : Theme.ROW);
             context.fill(x + 2, y, x + 4 + (int) (anim * 3), y + row - 2, m.isEnabled() ? Theme.ACCENT : Theme.MUTED);
-            String title = m.key().get() > 0 ? m.name + " [" + m.key().label() + "]" : m.name;
+            String name = Lang.t(m.name);
+            String title = m.key().get() > 0 ? name + " [" + m.key().label() + "]" : name;
             context.drawText(textRenderer, title, x + 12, y + (row - 10) / 2 - (Theme.vertical() ? 0 : 5),
-                    m.isEnabled() ? Theme.WHITE : Theme.MUTED, false);
+                    m.isEnabled() || !m.toggleable() ? Theme.WHITE : Theme.MUTED, false);
             if (!Theme.vertical()) {
-                context.drawText(textRenderer, textRenderer.trimToWidth(m.description, w - 36),
+                context.drawText(textRenderer, textRenderer.trimToWidth(Lang.t(m.description), w - 36),
                         x + 12, y + 14, Theme.MUTED, false);
             }
             context.drawText(textRenderer, ">", x + w - 14, y + (row - 10) / 2, Theme.WHITE, false);
             y += row;
         }
         if (shown.isEmpty()) {
-            context.drawText(textRenderer, search.isEmpty() ? "No modules yet" : "No matches",
+            context.drawText(textRenderer, Lang.t(search.isEmpty() ? "No modules yet" : "No matches"),
                     x + 8, listTop() + 8, Theme.MUTED, false);
         }
         context.disableScissor();
@@ -258,7 +262,8 @@ public final class ClickGuiScreen extends Screen {
         pressedModule = null;
         scrolling = false;
         if (module != null && module == moduleAt(click.x(), click.y())) {
-            if (click.x() >= listLeft() + listWidth() - 22 && Math.abs(click.x() - pressX) <= 4) {
+            if (!module.toggleable()
+                    || click.x() >= listLeft() + listWidth() - 22 && Math.abs(click.x() - pressX) <= 4) {
                 select(module);
             } else {
                 module.setEnabled(!module.isEnabled());

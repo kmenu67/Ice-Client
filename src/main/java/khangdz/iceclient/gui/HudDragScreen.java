@@ -1,5 +1,6 @@
 package khangdz.iceclient.gui;
 
+import khangdz.iceclient.util.Lang;
 import khangdz.iceclient.gui.components.Theme;
 import khangdz.iceclient.hud.HudWidget;
 import net.minecraft.client.gui.Click;
@@ -31,7 +32,7 @@ public final class HudDragScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         widget.render(client, context);
         context.fill(width / 2 - 30, height - 24, width / 2 + 30, height - 6, Theme.ACCENT);
-        context.drawText(textRenderer, "Done", width / 2 - textRenderer.getWidth("Done") / 2, height - 19,
+        context.drawText(textRenderer, Lang.t("Done"), width / 2 - textRenderer.getWidth(Lang.t("Done")) / 2, height - 19,
                 Theme.WHITE, false);
     }
 

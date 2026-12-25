@@ -1,5 +1,6 @@
 package khangdz.iceclient;
 
+import khangdz.iceclient.util.Lang;
 import khangdz.iceclient.config.ConfigManager;
 import khangdz.iceclient.gui.ClickGuiScreen;
 import khangdz.iceclient.module.ModuleManager;
@@ -24,11 +25,11 @@ public final class IceClient implements ClientModInitializer {
         if (activeModules == null || client.player == null || client.currentScreen != null
                 || window != client.getWindow().getHandle()) return;
         for (var module : activeModules.all()) {
-            if (module.key().get() != key) continue;
+            if (module.key().get() != key || !module.toggleable()) continue;
             module.setEnabled(!module.isEnabled());
             activeConfig.markDirty();
             client.inGameHud.setOverlayMessage(net.minecraft.text.Text.literal(
-                    module.name + (module.isEnabled() ? ": ON" : ": OFF")), false);
+                    Lang.t(module.name) + ": " + Lang.t(module.isEnabled() ? "ON" : "OFF")), false);
         }
     }
 

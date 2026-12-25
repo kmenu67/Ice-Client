@@ -32,6 +32,9 @@ public abstract class Module {
 
     public List<Setting> settings() { return settings; }
     public KeySetting key() { return key; }
+    /** False for entries that only hold settings. */
+    public boolean toggleable() { return true; }
+
     /** False for modules that must always start switched off. */
     public boolean persistsEnabled() { return true; }
 

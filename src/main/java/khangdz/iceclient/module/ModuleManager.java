@@ -5,6 +5,7 @@ import khangdz.iceclient.hud.TextWidget;
 import khangdz.iceclient.module.combat.AutoCrystal;
 import khangdz.iceclient.module.combat.KillAura;
 import khangdz.iceclient.module.misc.HudModule;
+import khangdz.iceclient.module.misc.LanguageModule;
 import khangdz.iceclient.module.player.AutoTotem;
 import khangdz.iceclient.module.visual.PlayerEsp;
 import khangdz.iceclient.module.visual.BlockHighlighter;
@@ -28,7 +29,7 @@ public final class ModuleManager {
                             + " / " + (int) Math.floor(client.player.getZ())), "Shows your position"),
             new HudModule(new TextWidget("fps", "FPS", 1, 9, client -> "FPS: " + client.getCurrentFps()),
                     "Shows frames per second"),
-            new HudModule(new KeystrokesWidget(), "Shows pressed keys"));
+            new HudModule(new KeystrokesWidget(), "Shows pressed keys"), new LanguageModule());
     private Object lastWorld;
 
     public AutoTotem autoTotem() { return autoTotem; }

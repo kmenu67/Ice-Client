@@ -1,5 +1,6 @@
 package khangdz.iceclient.module.combat;
 
+import khangdz.iceclient.util.Lang;
 import khangdz.iceclient.module.Category;
 import khangdz.iceclient.module.Module;
 import khangdz.iceclient.setting.BoolSetting;
@@ -37,6 +38,7 @@ public final class KillAura extends Module {
     /** Entity id to the tick it was last hit, used to rotate between targets. */
     private final Map<Integer, Long> lastHit = new HashMap<>();
     private long ticks;
+    private static final float BODY_TURN_SPEED = 0.35f;
 
     public KillAura() {
         super("kill_aura", "Kill Aura", "Attacks targets in range, no aiming needed", Category.COMBAT);
@@ -50,9 +52,6 @@ public final class KillAura extends Module {
         ticks++;
         ClientPlayerEntity player = client.player;
         if (client.currentScreen != null || !player.isAlive() || player.isSpectator() || player.isUsingItem()) return;
-        // Each hit resets the cooldown, so Multi Target takes turns to keep every hit at full strength.
-        if (player.getAttackCooldownProgress(0.5f) < 1.0f) return;
-
         boolean rotate = multi.get();
         Vec3d eye = player.getEyePos();
         double reach = range.get() * range.get();
@@ -80,12 +79,26 @@ public final class KillAura extends Module {
             bestDistance = distance;
             target = living;
         }
-        if (target == null) return;
+        if (target == null) {
+            // Visual-only body turn: smoothly return the local model toward the player's view.
+            player.bodyYaw = MathHelper.lerpAngleDegrees(BODY_TURN_SPEED, player.bodyYaw, player.getYaw());
+            return;
+        }
+
+        // Rotate only the local model's body. Camera yaw/pitch and outgoing look packets are untouched.
+        Vec3d targetCenter = target.getBoundingBox().getCenter();
+        double offsetX = targetCenter.x - player.getX();
+        double offsetZ = targetCenter.z - player.getZ();
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(offsetZ, offsetX)) - 90.0);
+        player.bodyYaw = MathHelper.lerpAngleDegrees(BODY_TURN_SPEED, player.bodyYaw, targetYaw);
+
+        // Keep visual body tracking responsive; only gate the actual hit by vanilla cooldown.
+        if (player.getAttackCooldownProgress(0.5f) < 1.0f) return;
         client.interactionManager.attackEntity(player, target);
         player.swingHand(Hand.MAIN_HAND);
         if (showTarget.get()) {
             client.inGameHud.setOverlayMessage(Text.literal("Aura: " + target.getName().getString() + " "
-                    + Math.round(Math.sqrt(bestDistance) * 10) / 10.0 + "m" + (bestVisible ? "" : " (hidden)")), false);
+                    + Math.round(Math.sqrt(bestDistance) * 10) / 10.0 + "m" + (bestVisible ? "" : " (" + Lang.t("hidden") + ")")), false);
         }
         lastHit.values().removeIf(time -> ticks - time > 200);
         lastHit.put(target.getId(), ticks);

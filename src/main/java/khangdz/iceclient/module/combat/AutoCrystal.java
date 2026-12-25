@@ -1,5 +1,6 @@
 package khangdz.iceclient.module.combat;
 
+import khangdz.iceclient.util.Lang;
 import khangdz.iceclient.module.Category;
 import khangdz.iceclient.module.Module;
 import khangdz.iceclient.setting.NumberSetting;
@@ -76,7 +77,7 @@ public final class AutoCrystal extends Module {
         if (!inventory.getStack(OBSIDIAN_SLOT).isOf(Items.OBSIDIAN)
                 || !inventory.getStack(CRYSTAL_SLOT).isOf(Items.END_CRYSTAL)) {
             if (ticks % 40 == 1) {
-                client.inGameHud.setOverlayMessage(Text.literal("Auto Crystal: Obsidian slot 1, Crystal slot 2"), false);
+                client.inGameHud.setOverlayMessage(Text.literal(Lang.t("Auto Crystal: Obsidian slot 1, Crystal slot 2")), false);
             }
             return;
         }
@@ -105,7 +106,7 @@ public final class AutoCrystal extends Module {
             if (++failures >= FAILURES_BEFORE_PAUSE) {
                 failures = 0;
                 pauseUntil = ticks + (100L << Math.min(pauses++, 3));
-                client.inGameHud.setOverlayMessage(Text.literal("Auto Crystal: cannot place here, pausing"), false);
+                client.inGameHud.setOverlayMessage(Text.literal(Lang.t("Auto Crystal: cannot place here, pausing")), false);
             }
         }
     }
