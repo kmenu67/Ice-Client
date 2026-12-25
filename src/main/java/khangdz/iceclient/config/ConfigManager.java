@@ -22,7 +22,7 @@ import java.util.List;
 
 public final class ConfigManager {
     private static final Logger LOG = LoggerFactory.getLogger("ICE CLIENT");
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final Path file = FabricLoader.getInstance().getConfigDir().resolve("iceclient.json");
     private final ModuleManager modules;
@@ -60,14 +60,22 @@ public final class ConfigManager {
             save();
             return;
         }
-        boolean old = !root.has("version");
+        int version = 1;
+        try {
+            if (root.has("version")) version = root.get("version").getAsInt();
+        } catch (RuntimeException e) {
+            LOG.warn("Unreadable config version");
+        }
+        boolean old = version < VERSION;
         if (old) {
             try {
-                Files.copy(file, file.resolveSibling("iceclient.json.v1.bak"), StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(file, file.resolveSibling("iceclient.json.v" + version + ".bak"),
+                        StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 LOG.error("Could not back up the old config", e);
             }
-            migrateFromV1(root);
+            if (version < 2) migrateFromV1(root);
+            migrateFromV2(root);
         }
         JsonObject gui = child(root, "gui");
         try {
@@ -80,7 +88,7 @@ public final class ConfigManager {
             JsonObject json = child(child(root, "modules"), module.id);
             read(module.settings(), child(json, "settings"));
             JsonElement enabled = json.get("enabled");
-            if (enabled != null && enabled.isJsonPrimitive()) module.setEnabled(enabled.getAsBoolean());
+            if (module.persistsEnabled() && enabled != null && enabled.isJsonPrimitive()) module.setEnabled(enabled.getAsBoolean());
         }
         if (old) save();
     }
@@ -106,6 +114,29 @@ public final class ConfigManager {
         if (delay != null && delay.isJsonPrimitive() && delay.getAsString().startsWith("4")) {
             totem.addProperty("delay", 0);
         }
+    }
+
+    /** 1.1.0 had one Xray; containers and other blocks now have their own module. */
+    private static void migrateFromV2(JsonObject root) {
+        JsonObject moduleJson = child(root, "modules");
+        JsonObject xray = child(moduleJson, "xray");
+        if (!xray.has("settings") || moduleJson.has("block_xray")) return;
+        JsonObject old = child(xray, "settings");
+        JsonObject settings = new JsonObject();
+        for (String id : new String[] {"distance", "limit", "far_size"}) {
+            if (old.has(id)) settings.add(id, old.get(id));
+        }
+        boolean anyBlock = false;
+        for (String id : new String[] {"chest", "ender_chest", "shulker", "armor_stand", "spawner"}) {
+            JsonElement value = old.remove(id);
+            if (value != null) settings.add(id, value);
+            anyBlock |= value == null || value.getAsString().equals("true");
+        }
+        JsonElement enabled = xray.get("enabled");
+        JsonObject block = new JsonObject();
+        block.addProperty("enabled", anyBlock && enabled != null && enabled.getAsString().equals("true"));
+        block.add("settings", settings);
+        moduleJson.add("block_xray", block);
     }
 
     private static JsonObject child(JsonObject parent, String key) {
@@ -139,7 +170,7 @@ public final class ConfigManager {
         JsonObject moduleJson = new JsonObject();
         for (Module module : modules.all()) {
             JsonObject json = new JsonObject();
-            json.addProperty("enabled", module.isEnabled());
+            json.addProperty("enabled", module.persistsEnabled() && module.isEnabled());
             json.add("settings", write(module.settings()));
             moduleJson.add(module.id, json);
         }

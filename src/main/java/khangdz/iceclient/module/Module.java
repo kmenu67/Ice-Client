@@ -32,6 +32,9 @@ public abstract class Module {
 
     public List<Setting> settings() { return settings; }
     public KeySetting key() { return key; }
+    /** False for modules that must always start switched off. */
+    public boolean persistsEnabled() { return true; }
+
     public boolean isEnabled() { return enabled; }
 
     public void setEnabled(boolean value) {

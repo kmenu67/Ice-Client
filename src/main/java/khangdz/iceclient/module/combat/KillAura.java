@@ -14,6 +14,7 @@ import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -32,6 +33,7 @@ public final class KillAura extends Module {
 
     private final BoolSetting others = add(new BoolSetting("others", "Other mobs", false));
     private final BoolSetting multi = add(new BoolSetting("multi", "Multi Target", false));
+    private final BoolSetting showTarget = add(new BoolSetting("show_target", "Show target", false));
     /** Entity id to the tick it was last hit, used to rotate between targets. */
     private final Map<Integer, Long> lastHit = new HashMap<>();
     private long ticks;
@@ -56,6 +58,7 @@ public final class KillAura extends Module {
         double reach = range.get() * range.get();
         double bestDistance = Double.MAX_VALUE;
         long bestHit = Long.MAX_VALUE;
+        boolean bestVisible = false;
         LivingEntity target = null;
         for (Entity entity : client.world.getEntities()) {
             if (entity == player || !(entity instanceof LivingEntity living)) continue;
@@ -66,8 +69,13 @@ public final class KillAura extends Module {
             double distance = dx * dx + dy * dy + dz * dz;
             if (distance > reach || !isValid(player, living)) continue;
             long hit = rotate ? lastHit.getOrDefault(living.getId(), -1L) : -1L;
-            if (hit > bestHit || hit == bestHit && distance >= bestDistance) continue;
-            if (!throughWalls.get() && !player.canSee(living)) continue;
+            // A target in line of sight always wins over a hidden one, as in 1.0.0.
+            boolean visible = player.canSee(living);
+            if (!visible && !throughWalls.get()) continue;
+            boolean better = target == null || (visible != bestVisible ? visible
+                    : hit != bestHit ? hit < bestHit : distance < bestDistance);
+            if (!better) continue;
+            bestVisible = visible;
             bestHit = hit;
             bestDistance = distance;
             target = living;
@@ -75,6 +83,10 @@ public final class KillAura extends Module {
         if (target == null) return;
         client.interactionManager.attackEntity(player, target);
         player.swingHand(Hand.MAIN_HAND);
+        if (showTarget.get()) {
+            client.inGameHud.setOverlayMessage(Text.literal("Aura: " + target.getName().getString() + " "
+                    + Math.round(Math.sqrt(bestDistance) * 10) / 10.0 + "m" + (bestVisible ? "" : " (hidden)")), false);
+        }
         lastHit.values().removeIf(time -> ticks - time > 200);
         lastHit.put(target.getId(), ticks);
     }

@@ -32,6 +32,10 @@ public final class IceClient implements ClientModInitializer {
         }
     }
 
+    public static boolean needsStableView() {
+        return activeModules != null && activeModules.needsStableView();
+    }
+
     public static void markConfigDirty() {
         if (activeConfig != null) activeConfig.markDirty();
     }

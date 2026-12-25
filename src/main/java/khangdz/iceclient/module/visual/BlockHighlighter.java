@@ -13,6 +13,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.registry.Registries;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.chunk.ChunkSection;
@@ -27,10 +28,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-/** Outlines selected blocks through walls. Chunk meshes are never modified, so it works with Sodium. */
-public final class Xray extends Module {
+/** Shared scanner that marks selected blocks through walls without touching chunk meshes. */
+public abstract class BlockHighlighter extends Module {
     private static final int PER_CHUNK_LIMIT = 256;
     private static final int LOOKUPS_PER_TICK = 128;
+    private static final int REST_TICKS = 40;
     private static final int CHUNKS_PER_TICK = 2;
 
     private record Filter(BoolSetting setting, int color, Predicate<String> matches) { }
@@ -39,8 +41,10 @@ public final class Xray extends Module {
     private final NumberSetting distance = add(new NumberSetting("distance", "Chunk distance", 8, 1, 32, 1));
     private final NumberSetting farSize = add(new NumberSetting("far_size", "Far size (px)", 8, 2, 24, 1));
     private final NumberSetting limit = add(new NumberSetting("limit", "Max outlines", 96, 16, 512, 16));
+    private final BoolSetting lines = add(new BoolSetting("line", "Line", false));
+    private final BoolSetting boxes = add(new BoolSetting("box", "Box", true));
     private final List<Filter> filters = new ArrayList<>();
-    private final BoolSetting armorStands;
+    private BoolSetting armorStands;
 
     private final Map<Block, Integer> targets = new IdentityHashMap<>();
     private final Predicate<BlockState> isTarget = state -> targets.containsKey(state.getBlock());
@@ -53,34 +57,26 @@ public final class Xray extends Module {
     private int cursor;
     private int ticks;
     private long signature = -1;
+    private int restUntil;
+    private long lastCenter;
 
-    public Xray() {
-        super("xray", "Xray", "Outlines selected blocks through walls", Category.VISUAL);
+    protected BlockHighlighter(String id, String name, String description) {
+        super(id, name, description, Category.VISUAL);
         add(new ActionSetting("Enable All", () -> setAll(true)));
         add(new ActionSetting("Disable All", () -> setAll(false)));
-        filter("chest", "Chest", true, 0xFFFFA000, p -> p.equals("chest") || p.equals("trapped_chest"));
-        filter("ender_chest", "Ender Chest", true, 0xFFB040FF, p -> p.equals("ender_chest"));
-        filter("shulker", "Shulker Box", true, 0xFFFF60C0, p -> p.endsWith("shulker_box"));
-        armorStands = add(new BoolSetting("armor_stand", "Armor Stand", true));
-        filter("diamond", "Diamond Ore", true, 0xFF40F0FF, p -> p.endsWith("diamond_ore"));
-        filter("debris", "Ancient Debris", true, 0xFFC06040, p -> p.equals("ancient_debris"));
-        filter("emerald", "Emerald Ore", true, 0xFF30FF60, p -> p.endsWith("emerald_ore"));
-        filter("gold", "Gold Ore", false, 0xFFFFE040, p -> p.endsWith("gold_ore"));
-        filter("iron", "Iron Ore", false, 0xFFE0B090, p -> p.endsWith("iron_ore"));
-        filter("redstone", "Redstone Ore", false, 0xFFFF3030, p -> p.endsWith("redstone_ore"));
-        filter("lapis", "Lapis Ore", false, 0xFF3060FF, p -> p.endsWith("lapis_ore"));
-        filter("copper", "Copper Ore", false, 0xFFFF8040, p -> p.endsWith("copper_ore"));
-        filter("coal", "Coal Ore", false, 0xFF909090, p -> p.endsWith("coal_ore"));
-        filter("spawner", "Spawner", true, 0xFFFF2060, p -> p.equals("spawner") || p.equals("trial_spawner"));
     }
 
-    private void filter(String id, String name, boolean on, int color, Predicate<String> matches) {
+    protected void filter(String id, String name, boolean on, int color, Predicate<String> matches) {
         filters.add(new Filter(add(new BoolSetting(id, name, on)), color, matches));
+    }
+
+    protected void armorStandToggle() {
+        armorStands = add(new BoolSetting("armor_stand", "Armor Stand", true));
     }
 
     private void setAll(boolean value) {
         for (Filter f : filters) f.setting().set(value);
-        armorStands.set(value);
+        if (armorStands != null) armorStands.set(value);
     }
 
     @Override protected void onEnable() { signature = -1; }
@@ -93,6 +89,7 @@ public final class Xray extends Module {
         stands.clear();
         cursor = 0;
         ticks = 0;
+        restUntil = 0;
     }
 
     private void rebuildTargets() {
@@ -130,13 +127,21 @@ public final class Xray extends Module {
         if (radius != offsetRadius) rebuildOffsets(radius);
 
         ChunkPos center = client.player.getChunkPos();
+        long centerKey = ChunkPos.toLong(center.x, center.z);
+        if (centerKey != lastCenter) {
+            lastCenter = centerKey;
+            cursor = 0; // moved: rescan the nearest chunks first
+            restUntil = 0;
+        }
         // Unloaded chunks are cheap lookups and keep what was seen there earlier.
-        for (int looked = 0, scanned = 0; looked < LOOKUPS_PER_TICK && scanned < CHUNKS_PER_TICK
-                && !targets.isEmpty(); looked++) {
+        for (int looked = 0, scanned = 0; ticks >= restUntil && looked < LOOKUPS_PER_TICK
+                && scanned < CHUNKS_PER_TICK && !targets.isEmpty(); looked++) {
             if (cursor >= offsets.length) {
                 cursor = 0;
+                restUntil = ticks + REST_TICKS;
                 found.keySet().removeIf(key -> Math.abs(ChunkPos.getPackedX(key) - center.x) > radius
                         || Math.abs(ChunkPos.getPackedZ(key) - center.z) > radius);
+                break;
             }
             int[] offset = offsets[cursor++];
             if (scan(client, center.x + offset[0], center.z + offset[1])) scanned++;
@@ -168,11 +173,20 @@ public final class Xray extends Module {
         visible.clear();
         // Offsets are sorted nearest first, so stop soon after enough hits are collected.
         double cutoff = -1;
+        BlockPos.Mutable probe = new BlockPos.Mutable();
         for (int[] offset : offsets) {
             double away = Math.sqrt(offset[0] * offset[0] + offset[1] * offset[1]);
             if (cutoff >= 0 && away > cutoff) break;
             List<Hit> hits = found.get(ChunkPos.toLong(center.x + offset[0], center.z + offset[1]));
-            if (hits != null) visible.addAll(hits);
+            if (hits == null) continue;
+            boolean loaded = client.world.getChunkManager()
+                    .getWorldChunk(center.x + offset[0], center.z + offset[1], false) != null;
+            for (Hit hit : hits) {
+                // Drop blocks mined since the last scan.
+                if (loaded && !targets.containsKey(client.world.getBlockState(
+                        probe.set(hit.x(), hit.y(), hit.z())).getBlock())) continue;
+                visible.add(hit);
+            }
             if (cutoff < 0 && visible.size() >= limit.intValue()) cutoff = away + 1.5;
         }
         double px = client.player.getX(), py = client.player.getY(), pz = client.player.getZ();
@@ -180,7 +194,7 @@ public final class Xray extends Module {
         if (visible.size() > limit.intValue()) visible.subList(limit.intValue(), visible.size()).clear();
 
         stands.clear();
-        if (!armorStands.get()) return;
+        if (armorStands == null || !armorStands.get()) return;
         double max = square(radius * 16.0);
         for (Entity entity : client.world.getEntities()) {
             if (entity instanceof ArmorStandEntity && entity.squaredDistanceTo(client.player) <= max) stands.add(entity);
@@ -195,8 +209,11 @@ public final class Xray extends Module {
         double minPixels = farSize.get();
         for (Hit h : visible) {
             double x = h.x() + 0.5, y = h.y() + 0.5, z = h.z() + 0.5;
-            double half = 0.5 * projector.growth(x, y, z, 1, minPixels);
-            projector.box(context, x - half, y - half, z - half, x + half, y + half, z + half, h.color());
+            if (boxes.get()) {
+                double half = 0.5 * projector.growth(x, y, z, 1, minPixels);
+                projector.box(context, x - half, y - half, z - half, x + half, y + half, z + half, h.color());
+            }
+            if (lines.get()) projector.tracer(context, x, y, z, h.color());
         }
         for (Entity stand : stands) {
             if (!stand.isAlive()) continue;
@@ -204,7 +221,8 @@ public final class Xray extends Module {
             double x = (b.minX + b.maxX) / 2, y = (b.minY + b.maxY) / 2, z = (b.minZ + b.maxZ) / 2;
             double grow = projector.growth(x, y, z, b.maxY - b.minY, minPixels) / 2;
             double hx = (b.maxX - b.minX) * grow, hy = (b.maxY - b.minY) * grow, hz = (b.maxZ - b.minZ) * grow;
-            projector.box(context, x - hx, y - hy, z - hz, x + hx, y + hy, z + hz, 0xFFFFFFFF);
+            if (boxes.get()) projector.box(context, x - hx, y - hy, z - hz, x + hx, y + hy, z + hz, 0xFFFFFFFF);
+            if (lines.get()) projector.tracer(context, x, y, z, 0xFFFFFFFF);
         }
     }
 }
