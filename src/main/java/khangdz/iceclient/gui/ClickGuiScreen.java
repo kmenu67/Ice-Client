@@ -63,7 +63,8 @@ public final class ClickGuiScreen extends Screen {
         shown.clear();
         String query = search.toLowerCase(Locale.ROOT);
         for (Module m : modules.all()) {
-            boolean match = query.isEmpty() ? m.category == category : m.name.toLowerCase(Locale.ROOT).contains(query);
+            boolean match = query.isEmpty() ? m.category == category : m.name.toLowerCase(Locale.ROOT).contains(query)
+                    || Lang.t(m.name).toLowerCase(Locale.ROOT).contains(query);
             if (match) shown.add(m);
         }
         clampScroll();

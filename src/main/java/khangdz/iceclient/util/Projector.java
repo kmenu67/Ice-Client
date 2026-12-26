@@ -41,6 +41,12 @@ public final class Projector {
     }
 
     public void box(DrawContext context, double x1, double y1, double z1, double x2, double y2, double z2, int color) {
+        // Skip boxes whose bounding sphere is outside the view.
+        toView((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, a);
+        float radius = (float) Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1) + (z2 - z1) * (z2 - z1)) / 2;
+        float depth = -a.z;
+        if (depth < -radius || Math.abs(a.x) > depth * width / (2 * focal) + radius * 2
+                || Math.abs(a.y) > depth * height / (2 * focal) + radius * 2) return;
         // Bit 0 selects x, bit 1 selects y, bit 2 selects z.
         for (int i = 0; i < 8; i++) {
             toView((i & 1) == 0 ? x1 : x2, (i & 2) == 0 ? y1 : y2, (i & 4) == 0 ? z1 : z2, corners[i]);

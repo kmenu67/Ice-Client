@@ -22,7 +22,7 @@ import java.util.List;
 
 public final class ConfigManager {
     private static final Logger LOG = LoggerFactory.getLogger("ICE CLIENT");
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final Path file = FabricLoader.getInstance().getConfigDir().resolve("iceclient.json");
     private final ModuleManager modules;
@@ -60,22 +60,15 @@ public final class ConfigManager {
             save();
             return;
         }
-        int version = 1;
-        try {
-            if (root.has("version")) version = root.get("version").getAsInt();
-        } catch (RuntimeException e) {
-            LOG.warn("Unreadable config version");
-        }
-        boolean old = version < VERSION;
-        if (old) {
+        // 1.1.3 starts fresh: settings from older versions are set aside, not imported.
+        if (!isCurrent(root)) {
             try {
-                Files.copy(file, file.resolveSibling("iceclient.json.v" + version + ".bak"),
-                        StandardCopyOption.REPLACE_EXISTING);
+                Files.move(file, file.resolveSibling("iceclient.json.old"), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
-                LOG.error("Could not back up the old config", e);
+                LOG.error("Could not set the old config aside", e);
             }
-            if (version < 2) migrateFromV1(root);
-            migrateFromV2(root);
+            save();
+            return;
         }
         JsonObject gui = child(root, "gui");
         try {
@@ -90,53 +83,14 @@ public final class ConfigManager {
             JsonElement enabled = json.get("enabled");
             if (module.persistsEnabled() && enabled != null && enabled.isJsonPrimitive()) module.setEnabled(enabled.getAsBoolean());
         }
-        if (old) save();
     }
 
-    /** 1.0.x kept HUD elements under "hud"; they are Misc modules now. */
-    private static void migrateFromV1(JsonObject root) {
-        JsonObject moduleJson = child(root, "modules");
-        root.add("modules", moduleJson);
-        JsonObject hud = child(root, "hud");
-        for (String id : new String[] {"coordinates", "fps", "keystrokes"}) {
-            if (!hud.has(id)) continue;
-            JsonObject settings = child(hud, id);
-            JsonObject module = new JsonObject();
-            JsonElement visible = settings.get("visible");
-            module.add("enabled", visible != null ? visible : new com.google.gson.JsonPrimitive(true));
-            module.add("settings", settings);
-            moduleJson.add(id, module);
+    private static boolean isCurrent(JsonObject root) {
+        try {
+            return root.has("version") && root.get("version").getAsInt() == VERSION;
+        } catch (RuntimeException e) {
+            return false;
         }
-        root.remove("hud");
-        // 4 was the old Auto Totem default; other values were chosen by the player and are kept.
-        JsonObject totem = child(child(moduleJson, "auto_totem"), "settings");
-        JsonElement delay = totem.get("delay");
-        if (delay != null && delay.isJsonPrimitive() && delay.getAsString().startsWith("4")) {
-            totem.addProperty("delay", 0);
-        }
-    }
-
-    /** 1.1.0 had one Xray; containers and other blocks now have their own module. */
-    private static void migrateFromV2(JsonObject root) {
-        JsonObject moduleJson = child(root, "modules");
-        JsonObject xray = child(moduleJson, "xray");
-        if (!xray.has("settings") || moduleJson.has("block_xray")) return;
-        JsonObject old = child(xray, "settings");
-        JsonObject settings = new JsonObject();
-        for (String id : new String[] {"distance", "limit", "far_size"}) {
-            if (old.has(id)) settings.add(id, old.get(id));
-        }
-        boolean anyBlock = false;
-        for (String id : new String[] {"chest", "ender_chest", "shulker", "armor_stand", "spawner"}) {
-            JsonElement value = old.remove(id);
-            if (value != null) settings.add(id, value);
-            anyBlock |= value == null || value.getAsString().equals("true");
-        }
-        JsonElement enabled = xray.get("enabled");
-        JsonObject block = new JsonObject();
-        block.addProperty("enabled", anyBlock && enabled != null && enabled.getAsString().equals("true"));
-        block.add("settings", settings);
-        moduleJson.add("block_xray", block);
     }
 
     private static JsonObject child(JsonObject parent, String key) {

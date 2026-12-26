@@ -14,6 +14,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
@@ -27,8 +28,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class AutoCrystal extends Module {
-    private static final int OBSIDIAN_SLOT = 0;
-    private static final int CRYSTAL_SLOT = 1;
     private static final int RETRY_TICKS = 5;
     private static final int FAILURES_BEFORE_PAUSE = 3;
     private static final int BLOCKED_TICKS = 200;
@@ -50,10 +49,11 @@ public final class AutoCrystal extends Module {
     private int cooldown;
 
     public AutoCrystal() {
-        super("auto_crystal", "Auto Crystal", "Obsidian in slot 1, End Crystal in slot 2", Category.COMBAT);
+        super("auto_crystal", "Auto Crystal", "Uses Obsidian and End Crystal from your hotbar", Category.COMBAT);
     }
 
     @Override protected void onEnable() { onWorldChange(); }
+    @Override protected void onDisable() { onWorldChange(); }
 
     @Override
     public void onWorldChange() {
@@ -74,10 +74,9 @@ public final class AutoCrystal extends Module {
         if (client.currentScreen != null || !player.isAlive() || player.isSpectator() || player.isUsingItem()) return;
         if (!player.canModifyBlocks()) return; // adventure mode
         PlayerInventory inventory = player.getInventory();
-        if (!inventory.getStack(OBSIDIAN_SLOT).isOf(Items.OBSIDIAN)
-                || !inventory.getStack(CRYSTAL_SLOT).isOf(Items.END_CRYSTAL)) {
+        if (findHotbar(inventory, Items.END_CRYSTAL) < 0) {
             if (ticks % 40 == 1) {
-                client.inGameHud.setOverlayMessage(Text.literal(Lang.t("Auto Crystal: Obsidian slot 1, Crystal slot 2")), false);
+                client.inGameHud.setOverlayMessage(Text.literal(Lang.t("Auto Crystal: no End Crystal in hotbar")), false);
             }
             return;
         }
@@ -155,6 +154,7 @@ public final class AutoCrystal extends Module {
         double reach = player.getBlockInteractionRange();
         BlockPos feet = BlockPos.ofFloored(target.getX(), target.getY(), target.getZ());
 
+        boolean hasObsidian = findHotbar(player.getInventory(), Items.OBSIDIAN) >= 0;
         BlockPos best = null;
         Direction bestSupport = null;
         double bestScore = Double.MAX_VALUE;
@@ -174,6 +174,7 @@ public final class AutoCrystal extends Module {
                     BlockState state = client.world.getBlockState(base);
                     Direction support = null;
                     if (!state.isOf(Blocks.OBSIDIAN) && !state.isOf(Blocks.BEDROCK)) {
+                        if (!hasObsidian) continue;
                         score += 1; // prefer a base that already exists
                         if (score >= bestScore || !state.isReplaceable()) continue;
                         if (!client.world.getOtherEntities(null, new Box(base),
@@ -190,14 +191,17 @@ public final class AutoCrystal extends Module {
         if (best == null) return;
 
         PlayerInventory inventory = player.getInventory();
+        int crystalSlot = findHotbar(inventory, Items.END_CRYSTAL);
+        int obsidianSlot = findHotbar(inventory, Items.OBSIDIAN);
+        if (crystalSlot < 0) return;
         int previous = inventory.getSelectedSlot();
         if (bestSupport != null) {
-            inventory.setSelectedSlot(OBSIDIAN_SLOT);
+            inventory.setSelectedSlot(obsidianSlot);
             click(client, best.offset(bestSupport), bestSupport.getOpposite());
         }
         if (client.world.getBlockState(best).isOf(Blocks.OBSIDIAN)
                 || client.world.getBlockState(best).isOf(Blocks.BEDROCK)) {
-            inventory.setSelectedSlot(CRYSTAL_SLOT);
+            inventory.setSelectedSlot(crystalSlot);
             click(client, best, Direction.UP);
             pending = best;
             pendingDeadline = ticks + confirmTicks(client);
@@ -205,6 +209,13 @@ public final class AutoCrystal extends Module {
             blocked.put(best, ticks + BLOCKED_TICKS);
         }
         inventory.setSelectedSlot(previous);
+    }
+
+    private static int findHotbar(PlayerInventory inventory, Item item) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (inventory.getStack(slot).isOf(item)) return slot;
+        }
+        return -1;
     }
 
     /** Time allowed for the server to answer, based on the current ping. */

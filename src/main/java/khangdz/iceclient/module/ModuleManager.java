@@ -2,6 +2,7 @@ package khangdz.iceclient.module;
 
 import khangdz.iceclient.hud.KeystrokesWidget;
 import khangdz.iceclient.hud.TextWidget;
+import khangdz.iceclient.module.combat.Aimbot;
 import khangdz.iceclient.module.combat.AutoCrystal;
 import khangdz.iceclient.module.combat.KillAura;
 import khangdz.iceclient.module.misc.HudModule;
@@ -12,8 +13,10 @@ import khangdz.iceclient.module.visual.BlockHighlighter;
 import khangdz.iceclient.module.visual.BlockXray;
 import khangdz.iceclient.module.visual.FreeCam;
 import khangdz.iceclient.module.visual.OreXray;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.util.math.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,7 +25,9 @@ import java.util.List;
 public final class ModuleManager {
     private static final Logger LOG = LoggerFactory.getLogger("ICE CLIENT");
     private final AutoTotem autoTotem = new AutoTotem();
-    private final List<Module> modules = List.of(autoTotem, new KillAura(), new AutoCrystal(), new OreXray(),
+    private final KillAura killAura = new KillAura();
+    private final Aimbot aimbot = new Aimbot(killAura);
+    private final List<Module> modules = List.of(autoTotem, aimbot, killAura, new AutoCrystal(), new OreXray(),
             new BlockXray(), new PlayerEsp(), new FreeCam(),
             new HudModule(new TextWidget("coordinates", "Coordinates", 1, 2, client -> client.player == null ? "XYZ: -" :
                     "XYZ: " + (int) Math.floor(client.player.getX()) + " / " + (int) Math.floor(client.player.getY())
@@ -32,7 +37,29 @@ public final class ModuleManager {
             new HudModule(new KeystrokesWidget(), "Shows pressed keys"), new LanguageModule());
     private Object lastWorld;
 
+    public ModuleManager() {
+        killAura.setAimbot(aimbot);
+    }
+
     public AutoTotem autoTotem() { return autoTotem; }
+
+    public void onChunkLoaded(int chunkX, int chunkZ) {
+        for (Module m : modules) {
+            if (m instanceof BlockHighlighter highlighter) highlighter.onChunkLoaded(chunkX, chunkZ);
+        }
+    }
+
+    public void onBlockChanged(BlockPos pos, BlockState state) {
+        for (Module m : modules) {
+            if (m instanceof BlockHighlighter highlighter) highlighter.onBlockChanged(pos, state);
+        }
+    }
+
+    /** Releases everything tied to the world that was just left. */
+    public void leaveWorld() {
+        lastWorld = null;
+        for (Module m : modules) m.onWorldChange();
+    }
 
     public boolean needsStableView() {
         for (Module m : modules) {

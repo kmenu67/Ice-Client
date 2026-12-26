@@ -6,13 +6,22 @@ import java.util.Map;
 public final class Lang {
     public static final String[] NAMES = {"English", "Tiếng Việt"};
     private static final Map<String, String> VIETNAMESE = Map.ofEntries(
+            Map.entry("Turns your camera toward targets", "Tự xoay camera về mục tiêu"),
+            Map.entry("Aim speed", "Tốc độ ngắm"),
+            Map.entry("Uses Obsidian and End Crystal from your hotbar", "Lấy Obsidian và Crystal ở thanh nhanh"),
+            Map.entry("Auto Crystal: no End Crystal in hotbar", "Auto Crystal: thanh nhanh không có Crystal"),
+            Map.entry("hit", "trúng"),
+            Map.entry("no damage", "không mất máu"),
+            Map.entry("Xray Ores", "Xray Quặng"),
+            Map.entry("Xray Blocks", "Xray Block"),
+            Map.entry("Coordinates", "Tọa độ"),
+            Map.entry("Keystrokes", "Phím bấm"),
             Map.entry("Player", "Người chơi"),
             Map.entry("Combat", "Chiến đấu"),
             Map.entry("Visual", "Hiển thị"),
             Map.entry("Misc", "Khác"),
             Map.entry("Keeps a Totem of Undying in your offhand", "Luôn giữ Totem ở tay phụ"),
             Map.entry("Attacks targets in range, no aiming needed", "Tự đánh mục tiêu trong tầm"),
-            Map.entry("Obsidian in slot 1, End Crystal in slot 2", "Obsidian ô 1, Crystal ô 2"),
             Map.entry("Marks selected ores through walls", "Đánh dấu quặng xuyên tường"),
             Map.entry("Marks containers and other blocks", "Đánh dấu rương và block khác"),
             Map.entry("Shows boxes and lines to players through walls", "Khung và đường nối tới người chơi"),
@@ -89,8 +98,6 @@ public final class Lang {
             Map.entry("Ice", "Băng"),
             Map.entry("ON", "BẬT"),
             Map.entry("OFF", "TẮT"),
-            Map.entry("hidden", "bị che"),
-            Map.entry("Auto Crystal: Obsidian slot 1, Crystal slot 2", "Auto Crystal: Obsidian ô 1, Crystal ô 2"),
             Map.entry("Auto Crystal: cannot place here, pausing", "Auto Crystal: không đặt được ở đây, tạm nghỉ"));
     private static int language;
 

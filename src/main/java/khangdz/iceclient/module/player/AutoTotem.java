@@ -22,22 +22,29 @@ public final class AutoTotem extends Module {
     private long ticks;
     private long lastClick = -1;
     private int wait;
+    private ClientPlayerEntity owner;
 
     public AutoTotem() {
         super("auto_totem", "Auto Totem", "Keeps a Totem of Undying in your offhand", Category.PLAYER);
     }
 
     @Override protected void onEnable() { onWorldChange(); }
+    @Override protected void onDisable() { onWorldChange(); }
 
     @Override
     public void onWorldChange() {
         wait = 0;
         lastClick = -1;
+        owner = null;
     }
 
     @Override
     public void tick(MinecraftClient client) {
         ticks++;
+        if (client.player != owner) { // respawned: forget the old player's delay
+            owner = client.player;
+            wait = 0;
+        }
         if (wait > 0) {
             wait--;
             return;

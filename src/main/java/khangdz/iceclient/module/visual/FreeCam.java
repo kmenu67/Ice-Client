@@ -45,6 +45,7 @@ public final class FreeCam extends Module {
         pitch = player.getPitch();
         savedInput = player.input;
         player.input = new Input();
+        player.setSprinting(false);
         savedCulling = client.chunkCullingEnabled;
         client.chunkCullingEnabled = false; // the camera may be inside terrain
     }
