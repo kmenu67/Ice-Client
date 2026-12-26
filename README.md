@@ -1,16 +1,16 @@
-# ICE CLIENT 1.1.3 Hotfix
+# KXH Client 1.1.4
 
 Fabric client mod for Minecraft Java 1.21.11 (Java 21, Yarn mappings).
 
 Use it only in singleplayer or on servers that allow these features. Most public servers ban them.
 
 ## Build
-Push to GitHub; the `build` workflow uploads `iceclient-1.1.3-hotfix.jar`.
+Push to GitHub; the `build` workflow uploads `kxh-client-1.1.4.jar`.
 Locally (JDK 21, Gradle 9.2.1): `gradle clean build`, output in `build/libs/`.
 
 ## Install (Zalith Launcher 2)
 1. Create a Fabric 1.21.11 instance (Loader 0.18.4 or newer).
-2. Put Fabric API and `iceclient-1.1.3-hotfix.jar` in its `mods` folder.
+2. Put Fabric API and `kxh-client-1.1.4.jar` in its `mods` folder.
 3. Add an on-screen button mapped to **Right Shift** (rebindable in Controls).
 
 ## Controls
@@ -21,20 +21,20 @@ Locally (JDK 21, Gradle 9.2.1): `gradle clean build`, output in `build/libs/`.
 - ESC or `X` closes.
 
 ## Modules
-- Player: Auto Totem.
-- Combat: Aimbot (turns the real camera; FOV, range and speed; uses Kill Aura's target filters),
-  Kill Aura (range limited to your vanilla reach; checks that each hit did damage),
-  Auto Crystal (finds End Crystal and Obsidian anywhere in the hotbar).
-- Visual: Xray Ores and Xray Blocks (box and/or line, updated as blocks change), Player ESP, Free Cam.
-- Misc: Language, Coordinates, FPS, Keystrokes.
+- Player: Auto Totem, Auto Tool, Auto Eat, Inventory Manager.
+- Combat: Aimbot (FOV circle), Kill Aura, Auto Weapon, Auto Crystal.
+- Visual: Xray Ores, Xray Blocks (also covers block/chest finding and storage ESP), Player ESP,
+  Entity ESP (hitboxes, tracers, item ESP), Nametags, Free Cam.
+- World: Auto Mine.
+- Misc: Coordinates, FPS, Keystrokes, Language, Notifications, Friends, Profiles.
 
-No anti-cheat bypass of any kind.
+Body rotation is drawn locally only. No anti-cheat bypass of any kind.
 
 ## Config
-`config/iceclient.json`. 1.1.3 starts with fresh settings; an older file is kept as `iceclient.json.old`.
+`config/kxhclient.json`. 1.1.4 starts with fresh settings; an older file is kept as `kxhclient.json.old`.
 
 ## Icon
 The icon appears where mod lists show mod icons. It does not change a launcher's instance icon.
 
 ## Verification status
-1.1.3 has not been compiled or tested in game yet.
+1.1.4 has not been compiled or tested in game yet.

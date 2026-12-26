@@ -15,6 +15,6 @@ jobs:
       - run: gradle clean build --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: iceclient-1.1.3-hotfix
-          path: build/libs/iceclient-1.1.3-hotfix.jar
+          name: kxh-client-1.1.4
+          path: build/libs/kxh-client-1.1.4.jar
           if-no-files-found: error
