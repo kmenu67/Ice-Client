@@ -10,6 +10,7 @@ import net.minecraft.client.MinecraftClient;
 public final class Profiles extends Module {
     public Profiles() {
         super("profiles", "Profiles", "Save and switch setups", Category.MISC);
+        add(new ActionSetting("Import old config", KxhClient::importOldConfig));
         for (int i = 1; i <= 3; i++) {
             int slot = i;
             add(new ActionSetting("Save profile " + i, () -> KxhClient.saveProfile(slot)));

@@ -1,7 +1,7 @@
 package khangdz.kxhclient.module;
 
 public enum Category {
-    PLAYER("Player"), COMBAT("Combat"), VISUAL("Visual"), WORLD("World"), MISC("Misc");
+    PLAYER("Player"), COMBAT("Combat"), VISUAL("Visual"), MISC("Misc");
 
     public final String title;
 

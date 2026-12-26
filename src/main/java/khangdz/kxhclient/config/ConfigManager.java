@@ -43,8 +43,28 @@ public final class ConfigManager {
         if (saveIn > 0 && --saveIn == 0) save();
     }
 
+    /** Settings written before the rename, newest first. */
+    private static final String[] OLD_FILES = {"iceclient.json", "iceclient.json.old"};
+
+    public void importOld() {
+        for (String name : OLD_FILES) {
+            Path old = file.resolveSibling(name);
+            if (!Files.exists(old)) continue;
+            try {
+                apply(JsonParser.parseString(Files.readString(old, StandardCharsets.UTF_8)).getAsJsonObject());
+                save();
+                Notify.push(Lang.t("Old config imported"));
+                return;
+            } catch (IOException | RuntimeException e) {
+                LOG.warn("Could not read {}", name, e);
+            }
+        }
+        Notify.push(Lang.t("No old config found"));
+    }
+
     public void load() {
         if (!Files.exists(file)) {
+            importOld(); // first start after the rename
             save();
             return;
         }
@@ -60,16 +80,6 @@ public final class ConfigManager {
                 Files.move(file, file.resolveSibling("kxhclient.json.corrupt"), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException move) {
                 LOG.error("Could not back up the config", move);
-            }
-            save();
-            return;
-        }
-        // 1.1.4 starts fresh: settings from older versions are set aside, not imported.
-        if (!isCurrent(root)) {
-            try {
-                Files.move(file, file.resolveSibling("kxhclient.json.old"), StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException e) {
-                LOG.error("Could not set the old config aside", e);
             }
             save();
             return;
@@ -97,14 +107,6 @@ public final class ConfigManager {
             read(module.settings(), child(json, "settings"));
             JsonElement enabled = json.get("enabled");
             if (module.persistsEnabled() && enabled != null && enabled.isJsonPrimitive()) module.setEnabled(enabled.getAsBoolean());
-        }
-    }
-
-    private static boolean isCurrent(JsonObject root) {
-        try {
-            return root.has("version") && root.get("version").getAsInt() == VERSION;
-        } catch (RuntimeException e) {
-            return false;
         }
     }
 
@@ -145,9 +147,10 @@ public final class ConfigManager {
 
     public void loadProfile(int slot) {
         try {
-            JsonObject root = JsonParser.parseString(Files.readString(profile(slot), StandardCharsets.UTF_8))
+            Path source = profile(slot);
+            if (!Files.exists(source)) source = file.resolveSibling("iceclient-profile-" + slot + ".json");
+            JsonObject root = JsonParser.parseString(Files.readString(source, StandardCharsets.UTF_8))
                     .getAsJsonObject();
-            if (!isCurrent(root)) return;
             apply(root);
             markDirty();
             Notify.push(Lang.t("Profile loaded"));

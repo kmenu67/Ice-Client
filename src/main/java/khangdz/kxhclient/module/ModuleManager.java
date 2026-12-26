@@ -3,6 +3,7 @@ package khangdz.kxhclient.module;
 import khangdz.kxhclient.hud.KeystrokesWidget;
 import khangdz.kxhclient.hud.TextWidget;
 import khangdz.kxhclient.module.combat.Aimbot;
+import khangdz.kxhclient.module.combat.AutoClick;
 import khangdz.kxhclient.module.combat.AutoWeapon;
 import khangdz.kxhclient.module.misc.FriendsModule;
 import khangdz.kxhclient.module.misc.Notifications;
@@ -12,7 +13,7 @@ import khangdz.kxhclient.module.player.AutoTool;
 import khangdz.kxhclient.module.player.InventoryManager;
 import khangdz.kxhclient.module.visual.EntityEsp;
 import khangdz.kxhclient.module.visual.Nametags;
-import khangdz.kxhclient.module.world.AutoMine;
+
 import khangdz.kxhclient.module.combat.AutoCrystal;
 import khangdz.kxhclient.module.combat.KillAura;
 import khangdz.kxhclient.module.misc.HudModule;
@@ -26,6 +27,7 @@ import khangdz.kxhclient.module.visual.OreXray;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,11 +39,11 @@ public final class ModuleManager {
     private final AutoTotem autoTotem = new AutoTotem();
     private final KillAura killAura = new KillAura();
     private final Aimbot aimbot = new Aimbot(killAura);
-    private final AutoMine autoMine = new AutoMine();
+    private final AutoCrystal autoCrystal = new AutoCrystal();
     private final Notifications notifications = new Notifications();
     private final List<Module> modules = List.of(autoTotem, new AutoTool(), new AutoEat(), new InventoryManager(),
-            aimbot, killAura, new AutoWeapon(), autoMine, new EntityEsp(), new Nametags(), notifications,
-            new FriendsModule(), new Profiles(), new AutoCrystal(), new OreXray(),
+            aimbot, killAura, new AutoWeapon(), new AutoClick(), new EntityEsp(), new Nametags(), notifications,
+            new FriendsModule(), new Profiles(), autoCrystal, new OreXray(),
             new BlockXray(), new PlayerEsp(), new FreeCam(),
             new HudModule(new TextWidget("coordinates", "Coordinates", 1, 2, client -> client.player == null ? "XYZ: -" :
                     "XYZ: " + (int) Math.floor(client.player.getX()) + " / " + (int) Math.floor(client.player.getY())
@@ -59,7 +61,7 @@ public final class ModuleManager {
         }
     }
 
-    public boolean isAutoMining() { return autoMine.isMining(); }
+    public void onEntitySpawn(Entity entity) { autoCrystal.onEntitySpawn(entity); }
 
     public AutoTotem autoTotem() { return autoTotem; }
 

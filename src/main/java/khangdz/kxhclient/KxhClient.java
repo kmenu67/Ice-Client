@@ -6,6 +6,7 @@ import khangdz.kxhclient.gui.ClickGuiScreen;
 import khangdz.kxhclient.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -53,8 +54,22 @@ public final class KxhClient implements ClientModInitializer {
         if (activeModules != null) activeModules.onBlockChanged(pos, state);
     }
 
-    public static boolean isAutoMining() {
-        return activeModules != null && activeModules.isAutoMining();
+    public static void onTotemPop() {
+        if (activeModules != null) {
+            activeModules.autoTotem().onTotemPop(net.minecraft.client.MinecraftClient.getInstance());
+        }
+    }
+
+    public static boolean totemSwapPending() {
+        return activeModules != null && activeModules.autoTotem().isBusy();
+    }
+
+    public static boolean totemHoldsHand() {
+        return activeModules != null && activeModules.autoTotem().holdsMainHand();
+    }
+
+    public static void importOldConfig() {
+        activeConfig.importOld();
     }
 
     public static void saveProfile(int slot) {
@@ -93,6 +108,7 @@ public final class KxhClient implements ClientModInitializer {
 
         ClientChunkEvents.CHUNK_LOAD.register((world, chunk) ->
                 modules.onChunkLoaded(chunk.getPos().x, chunk.getPos().z));
+        ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> modules.onEntitySpawn(entity));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(modules::leaveWorld));
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> config.save());

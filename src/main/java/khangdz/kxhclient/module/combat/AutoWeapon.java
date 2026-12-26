@@ -1,5 +1,6 @@
 package khangdz.kxhclient.module.combat;
 
+import khangdz.kxhclient.KxhClient;
 import khangdz.kxhclient.module.Category;
 import khangdz.kxhclient.module.Module;
 import khangdz.kxhclient.setting.BoolSetting;
@@ -31,7 +32,7 @@ public final class AutoWeapon extends Module {
 
     @Override
     public void tick(MinecraftClient client) {
-        if (client.currentScreen != null || !client.options.attackKey.isPressed()
+        if (client.currentScreen != null || client.player.isUsingItem() || KxhClient.totemHoldsHand() || !client.options.attackKey.isPressed()
                 || !(client.crosshairTarget instanceof EntityHitResult hit)
                 || !(hit.getEntity() instanceof LivingEntity)) {
             if (++idle > 20) restore(client);

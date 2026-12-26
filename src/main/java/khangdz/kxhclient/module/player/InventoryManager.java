@@ -1,6 +1,7 @@
 package khangdz.kxhclient.module.player;
 
 import java.util.function.ToIntFunction;
+import khangdz.kxhclient.KxhClient;
 import khangdz.kxhclient.module.Category;
 import khangdz.kxhclient.module.Module;
 import khangdz.kxhclient.setting.NumberSetting;
@@ -45,7 +46,7 @@ public final class InventoryManager extends Module {
         wait = 0;
         ClientPlayerEntity player = client.player;
         ScreenHandler handler = player.playerScreenHandler;
-        if (client.currentScreen != null || player.currentScreenHandler != handler || player.isUsingItem()
+        if (KxhClient.totemSwapPending() || client.currentScreen != null || player.currentScreenHandler != handler || player.isUsingItem()
                 || client.options.attackKey.isPressed() || !handler.getCursorStack().isEmpty()) return;
         for (Rule rule : rules) {
             int hotbar = rule.slot().intValue() - 1;

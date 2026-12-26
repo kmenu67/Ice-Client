@@ -1,5 +1,6 @@
 package khangdz.kxhclient.module.combat;
 
+import khangdz.kxhclient.KxhClient;
 import khangdz.kxhclient.module.Category;
 import khangdz.kxhclient.module.Module;
 import khangdz.kxhclient.setting.BoolSetting;
@@ -238,7 +239,7 @@ public final class KillAura extends Module {
     private boolean prepareWeapon(ClientPlayerEntity player) {
         ItemStack held = player.getMainHandStack();
         if (isAllowedWeapon(held)) return true;
-        if (autoSwitch.get()) {
+        if (autoSwitch.get() && !KxhClient.totemHoldsHand()) {
             PlayerInventory inventory = player.getInventory();
             for (int slot = 0; slot < 9; slot++) {
                 if (!isAllowedWeapon(inventory.getStack(slot))) continue;
